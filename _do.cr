@@ -28,7 +28,7 @@ PUBLIC_MEDIA_HOST = "#{MEDIA_HOST}.com"
 
 # ssh media.codonaft -- "sudo apk add --no-cache rust && rustc --print target-cpus | grep native | sed 's/.* (currently //;s/)\.//' && sudo apk del --no-cache rust"
 TARGET_CPU = {
-  MEDIA_HOST  => "nocona",
+  MEDIA_HOST  => "cascadelake",
   MIRROR_HOST => "broadwell",
 }
 
@@ -38,10 +38,11 @@ BROWSER_DETECTOR_VERSION = "4.1.0"
 HLS_VERSION              = "1.5.15"
 MEDIA_CAPTIONS_VERSION   = "1.0.4"
 MEDIA_ICONS_VERSION      = "1.1.5"
-RUST_STATIC_VERSION      = "1.100.0"
 MIN_RUST_DYNAMIC_VERSION = "1.96.1"
 P2P_MEDIA_LOADER_VERSION = "2.0.1"
+PHAROS_VERSION           = "0.4.0"
 QUICSSH_VERSION          = "1fd2c5611f1e7d62ef32111abb19b21bbd8dea79"
+RUST_STATIC_VERSION      = "1.100.1"
 SHADOWSOCKS_VERSION      = "1.25.0"
 TINYLD_VERSION           = "1.3.4"
 WOK_VERSION              = "v0.7.0"
@@ -274,6 +275,14 @@ def build(config)
   )
 
   [MIRROR_HOST, MEDIA_HOST].each do |host|
+    build_rust_app(
+      host,
+      crate: "pharos-dns",
+      version: PHAROS_VERSION,
+      dependencies: ["gcc", "musl-dev"],
+      executables: ["pharos"],
+    )
+
     build_rust_app(
       host,
       crate: "quicssh-rs",
@@ -1127,7 +1136,7 @@ def build_rust_app(
 
     #{allow_dynamic_linking ? "apk add --update --no-cache 'cargo>=#{MIN_RUST_DYNAMIC_VERSION}' 'rust>=#{MIN_RUST_DYNAMIC_VERSION}'" : "
       apk add --update --no-cache rustup
-      rustup-init -y --profile minimal --default-toolchain '#{RUST_STATIC_VERSION}' --target x86_64-unknown-linux-musl
+      rustup-init --yes --profile minimal --default-toolchain '#{RUST_STATIC_VERSION}' --target x86_64-unknown-linux-musl
       source ~/.cargo/env
     "}
 
