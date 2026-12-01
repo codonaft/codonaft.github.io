@@ -40,7 +40,6 @@ MEDIA_CAPTIONS_VERSION   = "1.0.4"
 MEDIA_ICONS_VERSION      = "1.1.5"
 MIN_RUST_DYNAMIC_VERSION = "1.96.1"
 P2P_MEDIA_LOADER_VERSION = "2.0.1"
-PHAROS_VERSION           = "0.4.0"
 QUICSSH_VERSION          = "1fd2c5611f1e7d62ef32111abb19b21bbd8dea79"
 RUST_STATIC_VERSION      = "1.100.1"
 SHADOWSOCKS_VERSION      = "1.25.0"
@@ -238,6 +237,7 @@ def build(config)
     dependencies: ["clang21-static", "cmake", "findutils", "g++", "linux-headers", "liburing", "make", "rust-bindgen"],
     cflags: "-D_GNU_SOURCE",
     rustflags: "\\$(rustc --print target-features | grep '    avx512' | grep -v 'avx512fp16' | awk '{print \\$1}' | sed 's/^/-C target-feature=-/' | xargs)",
+    cargo_extra_args: "--no-default-features --features mimalloc",
   )
 
   build_rust_app(
@@ -277,14 +277,6 @@ def build(config)
   [MIRROR_HOST, MEDIA_HOST].each do |host|
     build_rust_app(
       host,
-      crate: "pharos-dns",
-      version: PHAROS_VERSION,
-      dependencies: ["gcc", "musl-dev"],
-      executables: ["pharos"],
-    )
-
-    build_rust_app(
-      host,
       crate: "quicssh-rs",
       git: URI.parse("https://github.com/aruz/quicssh-rs"),
       version: QUICSSH_VERSION,
@@ -320,8 +312,8 @@ def start
     return
   end
   step("start")
-  start_openrc(MIRROR_HOST, services: ["i2pd", "local", "nginx", "quicssh-rs-robust", "ssserver", "tor"])
-  start_openrc(MEDIA_HOST, services: ["aquatic_ws", "broadcastr", "metasearch", "i2pd", "local", "nginx", "quicssh-rs-robust", "ssserver", "tor", "wok", "wstunnel"])
+  start_openrc(MIRROR_HOST, services: ["i2pd", "local", "nginx", "quicssh-rs-robust", "ssserver", "tor"]) # TODO: quicssh-rs
+  start_openrc(MEDIA_HOST, services: ["aquatic_ws", "broadcastr", "metasearch", "i2pd", "local", "nginx", "quicssh-rs", "ssserver", "tor", "wok", "wstunnel"])
 end
 
 def encode_media(input : String, config : YAML::Any, language : String)
@@ -1093,8 +1085,13 @@ def build_rust_app(
   executables : Array(String) = [] of String,
   cflags : String = "",
   rustflags : String = "",
+  cargo_extra_args : String = "",
   dependencies : Array(String) = [] of String,
 )
+  # FIXME: quicssh-rs crashes with illegal instruction (vpermi2b) on incoming connection on cascadelake
+  cflags += " -mno-avx512vbmi"
+  rustflags += " -C target-feature=-avx512vbmi"
+
   if executables.empty?
     executables = [crate]
   end
@@ -1120,7 +1117,7 @@ def build_rust_app(
         if version.nil?
           ""
         else
-          branch.nil? && version.size != 40 ? " --tag #{version}" : " --rev #{version}"
+          branch.nil? && version.size != 40 && version.size != 64 ? " --tag #{version}" : " --rev #{version}"
         end
       branch = branch.nil? ? "" : " --branch #{branch}"
       "--git #{git}#{version}#{branch} #{crate}"
@@ -1142,14 +1139,14 @@ def build_rust_app(
 
     apk add --update --no-cache git #{dependencies.join(" ")}
 
-    export CFLAGS=\\"-march=#{target_cpu} -O3 -pipe -march=native -mno-rdrnd -fPIE -fPIC -fstack-protector-all -fstack-clash-protection --param ssp-buffer-size=4 -Wstack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -fdiagnostics-color=always #{cflags}\\"
+    export CFLAGS=\\"-march=#{target_cpu} -O3 -pipe -march=native -mno-rdrnd -fPIE -fPIC -fstack-protector-all -fstack-clash-protection --param ssp-buffer-size=4 -Wstack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ggdb3 -fdiagnostics-color=always #{cflags}\\"
     export CXXFLAGS=\\"\\${CFLAGS}\\"
     export FCFLAGS=\\"\\${CFLAGS}\\"
     export FFLAGS=\\"\\${CFLAGS}\\"
     export LDFLAGS=\\"-Wl,-z,now -Wl,-z,relro\\"
-    export RUSTFLAGS=\\"-C target-cpu=#{target_cpu} -C force-frame-pointers=y #{allow_dynamic_linking ? "-C target-feature=-crt-static" : ""} #{rustflags}\\"
+    export RUSTFLAGS=\\"-C target-cpu=#{target_cpu} -C force-frame-pointers=y -C debuginfo=2 #{allow_dynamic_linking ? "-C target-feature=-crt-static" : ""} #{rustflags}\\"
 
-    cargo install --force --locked #{cargo_args}
+    cargo install --force --locked #{cargo_args} #{cargo_extra_args}
     #{install_executables_commands}"
   STRING
   )
