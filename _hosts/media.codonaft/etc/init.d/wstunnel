@@ -5,6 +5,7 @@ command_user="nginx:nginx"
 command_background="true"
 command_args="${wstunnel_args}"
 
+supervisor="supervise-daemon"
 pidfile="/run/${RC_SVCNAME}.pid"
 output_logger="logger -t ${RC_SVCNAME}"
 error_logger="logger -t ${RC_SVCNAME}"

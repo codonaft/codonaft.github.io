@@ -5,6 +5,7 @@ command_user="nobody:nobody"
 command_background="true"
 command_args="${shadowsocks_args}"
 
+supervisor="supervise-daemon"
 capabilities="^cap_net_admin,^cap_net_bind_service"
 pidfile="/run/${RC_SVCNAME}.pid"
 output_logger="logger -t ${RC_SVCNAME}"

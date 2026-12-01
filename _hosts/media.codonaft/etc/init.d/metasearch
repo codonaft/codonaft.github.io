@@ -5,6 +5,7 @@ command_user="nobody:nobody"
 command_background="true"
 command_args="/etc/${RC_SVCNAME}/${RC_SVCNAME}.toml"
 
+supervisor="supervise-daemon"
 pidfile="/run/${RC_SVCNAME}.pid"
 
 depend() {
