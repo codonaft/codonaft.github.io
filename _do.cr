@@ -1142,7 +1142,7 @@ def build_rust_app(
     export LDFLAGS=\\"-Wl,-z,now -Wl,-z,relro\\"
     export RUSTFLAGS=\\"-C target-cpu=#{target_cpu} -C force-frame-pointers=y -C debuginfo=2 #{allow_dynamic_linking ? "-C target-feature=-crt-static" : ""} #{rustflags}\\"
 
-    cargo install --force --locked #{cargo_args} #{cargo_extra_args}
+    cargo install --force --locked #{cargo_args} #{cargo_extra_args} --bin #{executables.join(" ")}
     #{install_executables_commands}"
   STRING
   )
