@@ -1088,10 +1088,6 @@ def build_rust_app(
   cargo_extra_args : String = "",
   dependencies : Array(String) = [] of String,
 )
-  # FIXME: quicssh-rs crashes with illegal instruction (vpermi2b) on incoming connection on cascadelake
-  cflags += " -mno-avx512vbmi"
-  rustflags += " -C target-feature=-avx512vbmi"
-
   if executables.empty?
     executables = [crate]
   end
@@ -1139,7 +1135,7 @@ def build_rust_app(
 
     apk add --update --no-cache git #{dependencies.join(" ")}
 
-    export CFLAGS=\\"-march=#{target_cpu} -O3 -pipe -march=native -mno-rdrnd -fPIE -fPIC -fstack-protector-all -fstack-clash-protection --param ssp-buffer-size=4 -Wstack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ggdb3 -fdiagnostics-color=always #{cflags}\\"
+    export CFLAGS=\\"-march=#{target_cpu} -O3 -pipe -mno-rdrnd -fPIE -fPIC -fstack-protector-all -fstack-clash-protection --param ssp-buffer-size=4 -Wstack-protector -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=2 -ggdb3 -fdiagnostics-color=always #{cflags}\\"
     export CXXFLAGS=\\"\\${CFLAGS}\\"
     export FCFLAGS=\\"\\${CFLAGS}\\"
     export FFLAGS=\\"\\${CFLAGS}\\"
