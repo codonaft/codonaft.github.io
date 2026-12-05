@@ -9,6 +9,7 @@ nospeak.chat##BUTTON[aria-label="Record voice message"]
 nospeak.chat##BUTTON[aria-label="Video call"]
 nospeak.chat##BUTTON[aria-label="Voice call"]
 pornopedia.com##DIV[id="basePopping"]
+primal.net##A[href="/dms"]:upward(1)
 primal.net##A[href="/downloads"]:upward(1)
 primal.net##A[href="/premium"]:upward(1)
 www.livescience.com##DIV[id="signupForm"][class="popup-form"]
