@@ -22,7 +22,7 @@ TransPort 127.0.0.1:9052 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtoco
 TransPort [::1]:9052 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtocol IsolateDestAddr KeepAliveIsolateSOCKSAuth OnionTrafficOnly
 DNSPort 127.0.0.1:9053 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtocol IsolateDestAddr KeepAliveIsolateSOCKSAuth NoIPv4Traffic NoIPv6Traffic
 VirtualAddrNetworkIPv4 127.193.0.0/16
-VirtualAddrNetworkIPv6 [FE81::]/16
+VirtualAddrNetworkIPv6 [FE83::]/16
 AutomapHostsOnResolve 1
 AutomapHostsSuffixes .onion
 
@@ -42,5 +42,8 @@ VanguardsLiteEnabled 1
 ConnectionPadding 1
 SafeLogging 1
 
-HiddenServiceDir /var/lib/tor/codonaftct3jsouvfyrjq4yumyngzv3el2msndf5oddccktgghnw7eyd.onion/
+HiddenServiceDir /var/lib/tor/codonaftbvv4j5k7nsrdivbdblycqrng5ls2qkng6lm77svepqjyxgid.onion/
 HiddenServicePort 80 127.0.0.1:80
+
+#HiddenServiceDir /var/lib/tor/codonafte3ygy3szn5qwsdje4vp6mwobvzd75jl4ytyrb262cpkaegid.onion/
+#HiddenServicePort 80 127.0.0.1:80

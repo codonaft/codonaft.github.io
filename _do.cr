@@ -21,15 +21,16 @@ WILDCARD_HOST = "0.0.0.0"
 DEBUG_HOST = "localhost"
 # DEBUG_HOST = WILDCARD_HOST
 
-MEDIA_HOST  = "media.codonaft"
 MIRROR_HOST = "mirror.codonaft"
+NOSTR_HOST  = "nostr.codonaft"
+SMOL_HOST   = "smol.codonaft"
 
-PUBLIC_MEDIA_HOST = "#{MEDIA_HOST}.com"
+PUBLIC_MEDIA_HOST = "media.codonaft.com"
 
-# ssh media.codonaft -- "sudo apk add --no-cache rust && rustc --print target-cpus | grep native | sed 's/.* (currently //;s/)\.//' && sudo apk del --no-cache rust"
 TARGET_CPU = {
-  MEDIA_HOST  => "cascadelake",
   MIRROR_HOST => "broadwell",
+  NOSTR_HOST  => "cascadelake",
+  SMOL_HOST   => "cascadelake",
 }
 
 ALPINE_VERSION           = "3.24.4"
@@ -72,10 +73,10 @@ BROKEN_POST_URLS = CACHE_DIR.join("broken_post_urls.txt")
 COMMON_ROOT      = Path["_ohmyvps/alpine/alpine-root"]
 
 SERVER_MEDIA_DIR = Path["var/www"].join(PUBLIC_MEDIA_HOST)
-MEDIA_BUILD_DIR  = BUILD_DIR.join(MEDIA_HOST, SERVER_MEDIA_DIR)
+MEDIA_BUILD_DIR  = BUILD_DIR.join(NOSTR_HOST, SERVER_MEDIA_DIR)
 
 MIRROR_FROM_TO = [
-  {MEDIA_HOST, [{MIRROR_HOST, SERVER_MEDIA_DIR}]},
+  {NOSTR_HOST, [{SMOL_HOST, SERVER_MEDIA_DIR}]},
 ]
 
 RELAY_URI = "wss://nostr.codonaft.com"
@@ -88,7 +89,9 @@ def main
   repo_dir = Path[File.dirname(File.realpath(__FILE__))]
   Dir.cd(repo_dir)
 
-  hosts = Dir.children(HOSTS_DIR)
+  # hosts = Dir.children(HOSTS_DIR)
+  # hosts = [NOSTR_HOST, SMOL_HOST] # TODO
+  hosts = [NOSTR_HOST] # TODO
 
   ps = processes()
   config = YAML.parse(File.read(MAIN_SITE_CONFIG))
@@ -148,12 +151,12 @@ def usage
        #{script} build run
          same, also serve jekyll in release mode locally
 
-       #{script} deploy [#{MEDIA_HOST} ...]
+       #{script} deploy [#{NOSTR_HOST} ...]
          update, build, sync and deploy to PROD
            without pushing to the git repos
          run health checks
 
-       #{script} sync [#{MEDIA_HOST} ...]
+       #{script} sync [#{NOSTR_HOST} ...]
          sync to PROD
            download newest non-conflicting versioned files to _ohmyvps and _hosts
            upload newest files from _ohmyvps, _hosts and .build
@@ -167,7 +170,7 @@ def usage
 
        NOSTR_SECRET_KEY='bunker://...' NOSTR_CLIENT_KEY='...' #{script} follow [npub|nprofile|hex]...
 
-       #{script} health [#{MEDIA_HOST} ...]
+       #{script} health [#{NOSTR_HOST} ...]
          run health checks
 
        #{script} cloudflare-banlist
@@ -188,7 +191,7 @@ def deploy(config, hosts : Array(String))
   update
   build(config)
   sync(hosts)
-  configure(config)
+  configure(config, hosts)
   start
   health(config, hosts)
 end
@@ -204,34 +207,35 @@ def build(config)
 
   Dir.mkdir_p(CACHE_DIR, 0o755)
 
-  build_vidstack_player
-  build_zapthreads
-
-  unless DEBUG
-    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.i2p.yml"]])
-    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.tor.yml"]])
-    Dir
-      .glob(".build/*/var/www/*")
-      .select { |i| File.directory?(i) }
-      .map { |i| Path[i] }
-      .each { |i|
-        robots = i.join("robots.txt")
-        unless File.exists?(robots)
-          File.write(robots, <<-STRING
-            User-agent: *
-            Disallow: /
-            STRING
-          )
-        end
-
-        f = "favicon.ico"
-        favicon = i.join(f)
-        File.copy(Path["assets"].join(f), favicon) unless File.exists?(favicon)
-      }
-  end
+  # TODO
+  #  build_vidstack_player
+  #  build_zapthreads
+  #
+  #  unless DEBUG
+  #    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.i2p.yml"]])
+  #    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.tor.yml"]])
+  #    Dir
+  #      .glob(".build/*/var/www/*")
+  #      .select { |i| File.directory?(i) }
+  #      .map { |i| Path[i] }
+  #      .each { |i|
+  #        robots = i.join("robots.txt")
+  #        unless File.exists?(robots)
+  #          File.write(robots, <<-STRING
+  #            User-agent: *
+  #            Disallow: /
+  #            STRING
+  #          )
+  #        end
+  #
+  #        f = "favicon.ico"
+  #        favicon = i.join(f)
+  #        File.copy(Path["assets"].join(f), favicon) unless File.exists?(favicon)
+  #      }
+  #  end
 
   build_rust_app(
-    MEDIA_HOST,
+    NOSTR_HOST,
     crate: "aquatic_ws",
     version: AQUATIC_VERSION,
     dependencies: ["clang21-static", "cmake", "findutils", "g++", "linux-headers", "liburing", "make", "rust-bindgen"],
@@ -241,14 +245,14 @@ def build(config)
   )
 
   build_rust_app(
-    MEDIA_HOST,
+    NOSTR_HOST,
     crate: "broadcastr",
     git: URI.parse("https://github.com/codonaft/broadcastr"),
     dependencies: ["g++", "openssl-dev", "openssl-libs-static"],
   )
 
   build_rust_app(
-    MEDIA_HOST,
+    NOSTR_HOST,
     crate: "wok-cli",
     git: URI.parse("https://github.com/erskingardner/wok"),
     version: WOK_VERSION,
@@ -257,7 +261,7 @@ def build(config)
   )
 
   build_rust_app(
-    MEDIA_HOST,
+    NOSTR_HOST,
     allow_dynamic_linking: true,
     crate: "metasearch",
     branch: "large-images",
@@ -265,16 +269,16 @@ def build(config)
     dependencies: ["clang22-libclang", "cmake", "make", "g++", "musl-dev"],
   )
 
-  build_rust_app(
-    MEDIA_HOST,
-    crate: "wstunnel-cli",
-    git: URI.parse("https://github.com/erebe/wstunnel"),
-    version: WSTUNNEL_VERSION,
-    executables: ["wstunnel"],
-    dependencies: ["gcc", "musl-dev"],
-  )
+  #  build_rust_app(
+  #    NOSTR_HOST,
+  #    crate: "wstunnel-cli",
+  #    git: URI.parse("https://github.com/erebe/wstunnel"),
+  #    version: WSTUNNEL_VERSION,
+  #    executables: ["wstunnel"],
+  #    dependencies: ["gcc", "musl-dev"],
+  #  )
 
-  [MIRROR_HOST, MEDIA_HOST].each do |host|
+  [MIRROR_HOST, NOSTR_HOST, SMOL_HOST].each do |host|
     build_rust_app(
       host,
       crate: "quicssh-rs",
@@ -292,18 +296,21 @@ def build(config)
     )
   end
 
-  generate_certbot_script(MEDIA_HOST)
-  maybe_generate_muted_npubs(config)
+  # generate_certbot_script(NOSTR_HOST)
+  # maybe_generate_muted_npubs(config)
   # maybe_generate_relays # FIXME
 end
 
-def configure(config)
+def configure(config, hosts)
   if DEBUG
     warn("skipping configure\n")
     return
   end
   step("configure")
-  ssh(MEDIA_HOST, add_user_commands("wok"))
+  hosts.each { |i|
+    ssh(i, add_user_commands("ssserver"))
+  }
+  ssh(NOSTR_HOST, add_user_commands("wok"))
 end
 
 def start
@@ -312,8 +319,9 @@ def start
     return
   end
   step("start")
-  start_openrc(MIRROR_HOST, services: ["i2pd", "local", "nginx", "quicssh-rs-robust", "ssserver", "tor"]) # TODO: quicssh-rs
-  start_openrc(MEDIA_HOST, services: ["aquatic_ws", "broadcastr", "metasearch", "i2pd", "local", "nginx", "quicssh-rs", "ssserver", "tor", "wok", "wstunnel"])
+  # start_openrc(MIRROR_HOST, services: ["i2pd", "local", "quicssh-rs-robust", "ssserver", "tor"]) # TODO: quicssh-rs
+  start_openrc(SMOL_HOST, services: ["i2pd", "local", "quicssh-rs", "nginx", "ssserver", "tor"])
+  start_openrc(NOSTR_HOST, services: ["aquatic_ws", "broadcastr", "metasearch", "i2pd", "local", "nginx", "quicssh-rs", "ssserver", "tor", "wok"])
 end
 
 def encode_media(input : String, config : YAML::Any, language : String)
@@ -547,7 +555,7 @@ def health(config, hosts : Array(String))
     ssh(host, ["sudo /etc/init.d/nginx checkconfig", "for i in /dev/disk/by-uuid/* ; do sudo hdparm -t $i | sed \"s!.*= !!\" ; done"], tty: true)
 
     distro_version = alpine_version(host)
-    latest_distro_version = YAML.parse(HTTP::Client.get("https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/x86_64/latest-releases.yaml").body)[0]["version"].as_s
+    latest_distro_version = YAML.parse(HTTP::Client.get("https://dl-cdn.alpinelinux.org/latest-stable/releases/x86_64/latest-releases.yaml").body)[0]["version"].as_s
     warn("alpine #{host} version #{distro_version} != #{latest_distro_version}") unless distro_version == latest_distro_version
   }
 
@@ -608,7 +616,7 @@ def health(config, hosts : Array(String))
   general_hosts = stuns.to_set + https_hosts
 
   ignored_nostr_relays = JSON.parse(
-    File.read(HOSTS_DIR.join(MEDIA_HOST).join(Path["/etc/broadcastr/blocked.json"])))
+    File.read(HOSTS_DIR.join(NOSTR_HOST).join(Path["/etc/broadcastr/blocked.json"])))
     .as_a
     .map { |i| URI.parse(i.as_s) }
     .to_set
@@ -752,7 +760,7 @@ def maybe_generate_muted_npubs(config)
     .to_a
     .sort
   unless muted.empty?
-    file = BUILD_DIR.join(MEDIA_HOST).join("etc/wok/muted-pks.txt")
+    file = BUILD_DIR.join(NOSTR_HOST).join("etc/wok/muted-pks.txt")
     value = muted.join("\n")
     unless File.read(file) == value
       puts("generating relays muted pks")
@@ -761,6 +769,7 @@ def maybe_generate_muted_npubs(config)
   end
 end
 
+# TODO: remove?
 def maybe_generate_relays
   return if updated_today?(RELAYS)
 
@@ -975,8 +984,9 @@ def update_broken_post_urls
   broken_urls
 end
 
+# TODO: remove?
 def generate_cloudflare_banlist(hosts : Array(String))
-  banlist_filename = BUILD_DIR.join(MEDIA_HOST).join("/var/tmp/local-banlist.txt")
+  banlist_filename = BUILD_DIR.join(NOSTR_HOST).join("/var/tmp/local-banlist.txt")
   local_banlist = File.read_lines(banlist_filename)
     .map { |i| i.strip }
     .select { |i| i.size > 0 }
@@ -1024,7 +1034,7 @@ def update_local_banlist(banlist : Set(String), output : Path, hosts : Array(Str
   puts "cloudflare nets = #{cloudflare_nets.size}"
   raise "empty list" if allowlist.empty? || tor_exit_nodes.empty? || cloudflare_nets.empty?
 
-  access_log = BACKUP_DIR.join(MEDIA_HOST).join("/var/log/nginx/access.log")
+  access_log = BACKUP_DIR.join(NOSTR_HOST).join("/var/log/nginx/access.log")
   new_ips = `grep -E '"((GET|HEAD|POST|PUT|DELETE|CONNECT|OPTIONS|TRACE|PATCH) /.*\\.(env|git|jsp|php|rsp) HTTP/[123]\\.[01]|\\\\x.*)" 40[0|4] ' #{access_log} | awk '{print $1}' | sort -u`
     .strip
     .split('\n')
@@ -1140,7 +1150,7 @@ def build_rust_app(
     export FCFLAGS=\\"\\${CFLAGS}\\"
     export FFLAGS=\\"\\${CFLAGS}\\"
     export LDFLAGS=\\"-Wl,-z,now -Wl,-z,relro\\"
-    export RUSTFLAGS=\\"-C target-cpu=#{target_cpu} -C force-frame-pointers=y -C debuginfo=2 #{allow_dynamic_linking ? "-C target-feature=-crt-static" : ""} #{rustflags}\\"
+    export RUSTFLAGS=\\"-C target-cpu=#{target_cpu} -C force-frame-pointers=y -C target-feature=-rdrand -C debuginfo=2 #{allow_dynamic_linking ? "-C target-feature=-crt-static" : ""} #{rustflags}\\"
 
     cargo install --force --locked #{cargo_args} #{cargo_extra_args} --bin #{executables.join(" ")}
     #{install_executables_commands}"

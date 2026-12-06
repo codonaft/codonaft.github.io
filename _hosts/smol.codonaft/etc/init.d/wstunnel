@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+
+command="/usr/local/bin/${RC_SVCNAME}"
+command_user="nginx:nginx"
+command_background="true"
+command_args="${wstunnel_args}"
+
+supervisor="supervise-daemon"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_logger="logger -t ${RC_SVCNAME}"
+error_logger="logger -t ${RC_SVCNAME}"
+
+depend() {
+	need net
+	use logger
+}
+
+start_pre() {
+	setcap CAP_NET_BIND_SERVICE=+eip "${command}"
+}
