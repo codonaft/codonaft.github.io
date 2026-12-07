@@ -89,7 +89,7 @@ def main():
                     while history and history[0][0] <= cutoff:
                         history.popleft()
                     if not history:
-                        del recent[author]
+                        del author_to_deque_of_time_and_event_size[author]
 
             transmitted_bytes_per_min = 0
             if (not allowed_pk) and ((k in ALLOWED_KINDS_FOR_EVERYONE) or (k == 1059)):
