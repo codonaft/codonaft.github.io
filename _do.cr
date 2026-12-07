@@ -59,7 +59,7 @@ OPUS_BITRATE_KBPS = 256
 BANDWIDTH_MB_PER_SEC = 20
 IGNORE_HOSTS         = ["personal.tracker.com", "tracker.novage.com.ua", "www.googletagmanager.com"]
 
-CERTBOT_DOMAINS = ["media", "nostr", "metasearch", "test"].map { |i| "#{i}.codonaft.com" }
+CERTBOT_DOMAINS = ["media", "nostr", "metasearch", "omv", "test", "userscripts"].map { |i| "#{i}.codonaft.com" }
 
 MAIN_SITE_CONFIG = Path["_config.yml"]
 
@@ -296,7 +296,7 @@ def build(config)
     )
   end
 
-  # generate_certbot_script(NOSTR_HOST)
+  generate_certbot_script(NOSTR_HOST)
   # maybe_generate_muted_npubs(config)
   # maybe_generate_relays # FIXME
 end

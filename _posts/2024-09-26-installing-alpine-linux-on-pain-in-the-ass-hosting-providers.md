@@ -27,7 +27,7 @@ set -eu
 
 ARCH="x86_64"
 VERSION="3.20.3"
-MIRROR="https://dl-cdn.alpinelinux.org/alpine"
+MIRROR="https://dl-cdn.alpinelinux.org"
 
 short_version=$(echo ${VERSION} | sed 's!\.[0-9]*$!!')
 iso="alpine-virt-${VERSION}-${ARCH}.iso"
