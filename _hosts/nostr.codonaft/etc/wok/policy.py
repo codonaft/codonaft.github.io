@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 from collections import defaultdict, deque, OrderedDict
+from pathlib import Path
 from time import monotonic
 import argparse
 import json
@@ -12,10 +13,9 @@ import sys
 import tomllib
 
 
-CONFIG_DIR = '/etc/wok'
-ALLOWED_PKS = f'{CONFIG_DIR}/allowed-pks.txt'
-MUTED_PKS = f'{CONFIG_DIR}/muted-pks.txt' # TODO: use wok scan + subscribe to kind 10000 instead for all allowed pks? minus the allowed pks themselves?
-BLOCKED_HOSTNAMES = f'{CONFIG_DIR}/blocked-hostnames.txt'
+# TODO: jq -ncM '{type: "new", event: input}' <regression_tests.txt | ./_hosts/nostr.codonaft/etc/wok/policy.py -c _hosts/nostr.codonaft/etc/wok/wok.toml
+
+
 MAX_MENTIONS = 20
 MAX_EMOJIS = 3
 NO_MENTION_KINDS = set([0, 3, 17, 20, 40, 41, 43, 44, 54, 443, 1984, 1985, 2003, 2004, 5128, 10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10011, 10012, 10013, 10015, 10020, 10030, 10050, 10051, 10054, 10063, 10064, 10096, 10154, 10312, 13194, 13534, 15128, 17375, 23194, 23195, 24242, 28935, 28936, 30000, 30002, 30003, 30004, 30005, 30006, 30007, 30008, 30009, 30015, 30017, 30018, 30019, 30020, 30023, 34550, 30000, 30003, 30030, 30040, 30041, 30063, 30267, 30311, 30312, 30313, 30402, 30617, 30618, 30818, 30819, 31922, 31923, 31924, 31925, 34235, 34236, 35128, 38383, 39089, 39092, 39701])
@@ -34,6 +34,8 @@ author_to_deque_of_time_and_event_size = defaultdict(deque)
 
 
 def main():
+    global CONFIG_DIR, ALLOWED_PKS, MUTED_PKS, BLOCKED_HOSTNAMES
+
     logging.basicConfig(
         level=logging.DEBUG,
         format='%(levelname)s:%(lineno)d: %(message)s',
@@ -41,10 +43,19 @@ def main():
 
     logging.info('starting wok write policy filter')
     cmdline = psutil.Process(os.getppid()).cmdline()
+    if '/wok' not in cmdline[0]:
+        cmdline = sys.argv
+
+    logging.debug(f'cmdline={cmdline}')
     parser = argparse.ArgumentParser()
     parser.add_argument('-c', '--config')
     wok_path = cmdline[0]
     config_path = parser.parse_known_args(cmdline)[0].config
+
+    CONFIG_DIR = Path(config_path).resolve().parent
+    ALLOWED_PKS = f'{CONFIG_DIR}/allowed-pks.txt'
+    MUTED_PKS = f'{CONFIG_DIR}/muted-pks.txt' # TODO: use wok scan + subscribe to kind 10000 instead for all allowed pks? minus the allowed pks themselves?
+    BLOCKED_HOSTNAMES = f'{CONFIG_DIR}/blocked-hostnames.txt'
 
     logging.debug('initial update')
     last_update = update(0, wok_path, config_path)
@@ -53,6 +64,7 @@ def main():
         try:
             logging.debug('parse request')
             request = json.loads(line)
+            logging.debug(f'request={request}')
         except json.JSONDecodeError:
             logging.error('invalid JSON')
             continue
@@ -82,12 +94,12 @@ def main():
             response = {'id': eid}
 
             def reject(reason):
-                logging.debug(f'reject event {eid} kind {k}', stacklevel=2)
+                logging.debug(f'REJECT event {eid} kind {k} from {pk}', stacklevel=2)
                 response['action'] = 'reject'
                 response['msg'] = f'blocked: {reason}'
 
             def accept():
-                logging.info(f'accept event {eid} kind {k}', stacklevel=2)
+                logging.info(f'ACCEPT event {eid} kind {k} from {pk}', stacklevel=2)
                 response['action'] = 'accept'
                 if eid in referenced_events:
                     del referenced_events[eid]
@@ -155,15 +167,14 @@ def main():
             logging.info(f'failed to parse request {line.strip()}: {e}', stacklevel=2)
             reject('internal policy error')
 
-        logging.debug('check rules 7')
-        logging.debug(json.dumps(request))
-        logging.info(json.dumps(response))
+        logging.debug(f'write response {response}')
+        print(json.dumps(response), flush=True)
+
         logging.debug('flush log')
         logging.getLogger().handlers[0].flush()
         logging.debug('waiting next message')
 
     logging.debug('nothing to read')
-    logging.shutdown()
 
 
 def update(last_update, wok_path, config_path):
@@ -216,4 +227,9 @@ def parse_pks(output, path):
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except Exception as e:
+        logging.error(f'fatal error: {e}')
+    logging.info('exiting')
+    logging.shutdown()
