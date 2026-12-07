@@ -166,7 +166,7 @@ theme_settings:
   p2p_player:
     swarm_prefix: https://media.codonaft.com
     media_urls: # https://blossomservers.com
-    #- https://media.codonaft.com
+    - https://media.codonaft.com
     #- https://media-cached.codonaft.com
     - https://blossom.data.haus
     - https://cdn.hzrd149.com
