@@ -4,6 +4,7 @@ from collections import defaultdict, deque, OrderedDict
 from time import monotonic
 import argparse
 import json
+import logging
 import os
 import psutil
 import re
@@ -33,23 +34,32 @@ author_to_deque_of_time_and_event_size = defaultdict(deque)
 
 
 def main():
-    print('starting wok write policy filter', file=sys.stderr)
+    logging.basicConfig(
+        level=logging.DEBUG,
+        format='%(levelname)s:%(lineno)d: %(message)s',
+    )
+
+    logging.info('starting wok write policy filter')
     cmdline = psutil.Process(os.getppid()).cmdline()
     parser = argparse.ArgumentParser()
     parser.add_argument('-c', '--config')
     wok_path = cmdline[0]
     config_path = parser.parse_known_args(cmdline)[0].config
 
+    logging.debug('initial update')
     last_update = update(0, wok_path, config_path)
     for line in sys.stdin:
+        logging.debug('read stdin')
         try:
+            logging.debug('parse request')
             request = json.loads(line)
         except json.JSONDecodeError:
-            print('invalid JSON', file=sys.stderr)
+            logging.error('invalid JSON')
             continue
 
+        logging.debug('checking request type')
         if request.get('type') != 'new':
-            print('unexpected request type', file=sys.stderr)
+            logging.info('unexpected request type')
             continue
 
         last_update = update(last_update, wok_path, config_path)
@@ -61,6 +71,7 @@ def main():
             tags = ev['tags']
             content = ev['content']
 
+            logging.debug('check rules 1')
             allowed_pk = (pk in allowed_pks) or (len(allowed_pks) == 0)
             mentions = set(t[1] for t in tags if len(t) > 1 and t[0] == 'p')
             mentioned = bool(allowed_pks & mentions)
@@ -71,36 +82,45 @@ def main():
             response = {'id': eid}
 
             def reject(reason):
+                logging.debug(f'reject event {eid} kind {k}', stacklevel=2)
                 response['action'] = 'reject'
                 response['msg'] = f'blocked: {reason}'
 
             def accept():
-                print('accept event', eid, 'kind', k, file=sys.stderr)
+                logging.info(f'accept event {eid} kind {k}', stacklevel=2)
                 response['action'] = 'accept'
                 if eid in referenced_events:
                     del referenced_events[eid]
+                logging.debug('accept handled', stacklevel=2)
 
             known_referenced_event = (eid in referenced_events) or bool(set(t[1] for t in tags if len(t) > 1 and t[0] == 'a') & referenced_events.keys())
+            logging.debug('check rules 2')
 
             # TODO: detect allowed by d-tag
 
             def remove_outdated_measurements():
+                logging.debug('remove outdated measurements 1')
                 for author, history in list(author_to_deque_of_time_and_event_size.items()):
                     while history and history[0][0] <= cutoff:
                         history.popleft()
                     if not history:
                         del author_to_deque_of_time_and_event_size[author]
+                logging.debug('remove outdated measurements 2')
 
+            logging.debug('check rules 3')
             transmitted_bytes_per_min = 0
             if (not allowed_pk) and ((k in ALLOWED_KINDS_FOR_EVERYONE) or (k == 1059)):
+                logging.debug('check rules 4')
                 history = author_to_deque_of_time_and_event_size[pk]
                 while history and history[0][0] <= cutoff:
                     history.popleft()
                 history.append((now, len(line)))
                 transmitted_bytes_per_min = sum(size for _, size in history)
+                logging.debug('check rules 5')
             else:
                 remove_outdated_measurements()
 
+            logging.debug('check rules 6')
             if (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags):
                 reject('no abuse pls')
             elif k in ALLOWED_KINDS_FOR_EVERYONE:
@@ -132,14 +152,24 @@ def main():
             else:
                 reject('not on allow-list')
         except Exception as e:
-            print(f'failed to parse request {line.strip()}: {e}', file=sys.stderr)
+            logging.info(f'failed to parse request {line.strip()}: {e}', stacklevel=2)
             reject('internal policy error')
 
-        print(json.dumps(response), flush=True)
+        logging.debug('check rules 7')
+        logging.debug(json.dumps(request))
+        logging.info(json.dumps(response))
+        logging.debug('flush log')
+        logging.getLogger().handlers[0].flush()
+        logging.debug('waiting next message')
+
+    logging.debug('nothing to read')
+    logging.shutdown()
 
 
 def update(last_update, wok_path, config_path):
     global blocked_hostnames_pattern
+
+    logging.debug('update')
 
     now = monotonic()
     if now - last_update < UPDATE_INTERVAL_MIN * 60:
@@ -157,9 +187,9 @@ def update(last_update, wok_path, config_path):
 
     parse_pks(allowed_pks, ALLOWED_PKS)
     parse_pks(muted_pks, MUTED_PKS) # TODO: use banpubkey when NIP-86 will be ready
-    print('currently allowed', len(allowed_pks), 'npubs', file=sys.stderr)
-    print('currently muted', len(muted_pks), 'npubs', file=sys.stderr)
-    print('currently blocked', len(blocked_hostnames), 'hostnames', file=sys.stderr)
+    logging.info(f'currently allowed {len(allowed_pks)} npubs')
+    logging.info(f'currently muted {len(muted_pks)} npubs')
+    logging.info(f'currently blocked {len(blocked_hostnames)} hostnames')
 
     # TODO: subprocess.Popen([wok_path, 'delete', ...], stdin=subprocess.PIPE, stdout=sys.stderr, start_new_session=True)
     # - events by muted authors
@@ -169,7 +199,7 @@ def update(last_update, wok_path, config_path):
 
 
 def allow_event(ref):
-    print('allow referenced event', ref, file=sys.stderr)
+    logging.info(f'allow referenced event {ref}')
     if len(referenced_events) >= MAX_REFERENCED_EVENTS:
         referenced_events.popitem(last=False)
     referenced_events[ref] = None
@@ -182,7 +212,7 @@ def parse_pks(output, path):
             output.clear()
             output.update(value)
     except Exception as e:
-        print(f'cannot parse {path}: {e}', file=sys.stderr)
+        logging.info(f'cannot parse {path}: {e}')
 
 
 if __name__ == '__main__':
