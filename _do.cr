@@ -90,8 +90,7 @@ def main
   Dir.cd(repo_dir)
 
   # hosts = Dir.children(HOSTS_DIR)
-  # hosts = [NOSTR_HOST, SMOL_HOST] # TODO
-  hosts = [NOSTR_HOST] # TODO
+  hosts = [NOSTR_HOST, SMOL_HOST] # TODO
 
   ps = processes()
   config = YAML.parse(File.read(MAIN_SITE_CONFIG))
@@ -211,28 +210,28 @@ def build(config)
   #  build_vidstack_player
   #  build_zapthreads
   #
-  #  unless DEBUG
-  #    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.i2p.yml"]])
-  #    build_jekyll(MIRROR_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.tor.yml"]])
-  #    Dir
-  #      .glob(".build/*/var/www/*")
-  #      .select { |i| File.directory?(i) }
-  #      .map { |i| Path[i] }
-  #      .each { |i|
-  #        robots = i.join("robots.txt")
-  #        unless File.exists?(robots)
-  #          File.write(robots, <<-STRING
-  #            User-agent: *
-  #            Disallow: /
-  #            STRING
-  #          )
-  #        end
-  #
-  #        f = "favicon.ico"
-  #        favicon = i.join(f)
-  #        File.copy(Path["assets"].join(f), favicon) unless File.exists?(favicon)
-  #      }
-  #  end
+  unless DEBUG
+    build_jekyll(SMOL_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.i2p.yml"]])
+    build_jekyll(SMOL_HOST, configs: [MAIN_SITE_CONFIG, Path["_config.tor.yml"]])
+    Dir
+      .glob(".build/*/var/www/*")
+      .select { |i| File.directory?(i) }
+      .map { |i| Path[i] }
+      .each { |i|
+        robots = i.join("robots.txt")
+        unless File.exists?(robots)
+          File.write(robots, <<-STRING
+            User-agent: *
+            Disallow: /
+            STRING
+          )
+        end
+
+        f = "favicon.ico"
+        favicon = i.join(f)
+        File.copy(Path["assets"].join(f), favicon) unless File.exists?(favicon)
+      }
+  end
 
   build_rust_app(
     NOSTR_HOST,
@@ -1446,8 +1445,9 @@ def check_ssh_hosts(ps : Array(Tuple(Int64, String)), hosts : Array(String))
             raise "#{i}: possibly rebooting right now" if (reboot_time - now).abs < 10.seconds
           end
 
-          check_i2p_host(i)
-          check_tor_host(i)
+          # TODO: fix permissions instead
+          # check_i2p_host(i)
+          # check_tor_host(i)
 
           while ssh(i, ["sudo pgrep --count --parent $(sudo pgrep --exact crond | paste -sd ',')"]).to_i > 0
             puts("#{i}: running a cron job")
