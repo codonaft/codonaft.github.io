@@ -1,4 +1,5 @@
-Log err syslog
+Log notice syslog
+#Log err syslog
 
 ExitRelay 0
 ExitPolicy reject *:*
@@ -21,8 +22,8 @@ SocksPort 127.0.0.1:9051 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtoco
 TransPort 127.0.0.1:9052 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtocol IsolateDestAddr KeepAliveIsolateSOCKSAuth OnionTrafficOnly
 TransPort [::1]:9052 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtocol IsolateDestAddr KeepAliveIsolateSOCKSAuth OnionTrafficOnly
 DNSPort 127.0.0.1:9053 IsolateClientAddr IsolateSOCKSAuth IsolateClientProtocol IsolateDestAddr KeepAliveIsolateSOCKSAuth NoIPv4Traffic NoIPv6Traffic
-VirtualAddrNetworkIPv4 127.192.0.0/16
-VirtualAddrNetworkIPv6 [FE82::]/16
+VirtualAddrNetworkIPv4 127.192.0.0/10
+VirtualAddrNetworkIPv6 [FE80::]/10
 AutomapHostsOnResolve 1
 AutomapHostsSuffixes .onion
 
