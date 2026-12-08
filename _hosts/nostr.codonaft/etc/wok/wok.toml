@@ -84,7 +84,7 @@ contact = ""
 icon = "https://codonaft.com/assets/img/avatar.webp"
 banner = ""
 privacy = ""
-terms = ""
+terms = "https://nostr.codonaft.com/tos"
 
 [relay.nip62]
 enabled = true
