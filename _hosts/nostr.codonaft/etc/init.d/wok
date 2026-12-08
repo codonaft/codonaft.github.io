@@ -5,7 +5,7 @@ rc_conf="/etc/${RC_SVCNAME}/${RC_SVCNAME}.toml"
 command="/usr/local/bin/${RC_SVCNAME}"
 command_user="${RC_SVCNAME}:${RC_SVCNAME}"
 command_background="true"
-command_args="relay --config ${rc_conf}"
+command_args="--config ${rc_conf} relay"
 retry="60"
 
 supervisor="supervise-daemon"
@@ -25,4 +25,17 @@ start_pre() {
 	mkdir -p "${home_dir}"
 	chmod 00700 "${home_dir}"
 	chown "${command_user}" "${home_dir}"
+
+	health_check="/run/${RC_SVCNAME}.checked"
+	if [ ! -e "${health_check}" ] ; then
+		ebegin 'Checking integrity'
+		issues=$("${command}" --config "${rc_conf}" doctor --json | jq -crM '.integrity.issues | length')
+		if [ "${issues:-0}" -ne 0 ] ; then
+			eerror 'Integrity check failure! Reindexing...'
+			"${command}" --config "${rc_conf}" reindex --confirm-relay-stopped
+			eend $?
+		fi
+		touch "${health_check}"
+		eend 0
+	fi
 }
