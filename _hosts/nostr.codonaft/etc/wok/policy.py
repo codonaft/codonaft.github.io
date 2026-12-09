@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 from collections import defaultdict, deque, OrderedDict
+from langdetect import detect_langs
 from pathlib import Path
 from time import monotonic
 import argparse
@@ -153,14 +154,25 @@ def main():
                 # proc.stdin.write('{...}')
                 # proc.stdin.close()
             elif known_referenced_event or ((k not in NO_MENTION_KINDS) and mentioned):
-                if blocked_hostnames_pattern.search(content):
-                    reject('no abuse pls')
-                elif len(mentions) > MAX_MENTIONS:
-                    reject('too many mentions')
-                elif sum('\U0001F300' <= c <= '\U0001FAFF' for c in content) > MAX_EMOJIS:
-                    reject('too emojinal')
+                if len(content) < 4:
+                    if k in [7, 9734]:
+                        accept()
+                    else:
+                        reject('not on allow-list')
                 else:
-                    accept()
+                    if blocked_hostnames_pattern.search(content):
+                        reject('no abuse pls')
+                    elif len(mentions) > MAX_MENTIONS:
+                        reject('too many mentions')
+                    elif sum('\U0001F300' <= c <= '\U0001FAFF' for c in content) > MAX_EMOJIS:
+                        reject('probably too emojinal')
+                    else:
+                        detected = detect_langs(content[:1024])
+                        logging.info(f'detected {detected}')
+                        if any(i.prob > 0.8 for i in detected):
+                            accept()
+                        else:
+                            reject('probably not text')
             else:
                 reject('not on allow-list')
         except Exception as e:
