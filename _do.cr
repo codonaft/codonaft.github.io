@@ -104,11 +104,8 @@ def main
     sync(hosts)
   elsif ARGV.size >= 1 && ARGV[0] == "sync-blossom"
     sync_blossom(config)
-  elsif ARGV.size >= 1 && ARGV[0] == "sync-nostr"
-    profiles = ARGV.size > 1 && ARGV[1] == "profiles"
-    sync_nostr(config, profiles: profiles, output_relays: ["ws://localhost:7777", RELAY_URI, "wss://purplepag.es", "wss://user.kindpag.es", "wss://profiles.nostr1.com", "wss://relay.nos.social", "wss://directory.yabu.me", "wss://nostr.oxtr.dev", "wss://nostr.girino.org"])
   elsif ARGV[0] == "follow"
-    follow(config, ARGV[1..].to_set, ["wss://purplepag.es", "wss://user.kindpag.es", "wss://relay.nos.social", "wss://relay.vertexlab.io"])
+    follow(config, ARGV[1..].to_set, ["wss://purplepag.es", "wss://user.kindpag.es", "wss://relay.nos.social"])
   elsif ARGV.size >= 1 && ARGV[0] == "health"
     hosts = ARGV.skip(1) if ARGV.size > 1
     check_ssh_hosts(ps, hosts)
@@ -125,8 +122,6 @@ def main
     hosts = ARGV.skip(1) if ARGV.size > 1
     check_ssh_hosts(ps, hosts)
     deploy(config, hosts)
-  elsif ARGV.size == 1 && ARGV[0] == "cloudflare-banlist"
-    generate_cloudflare_banlist(hosts)
   elsif ARGV.empty? || ARGV[0] == "debug"
     update
     build(config)
@@ -162,12 +157,6 @@ def usage
 
        #{script} sync-blossom
          upload missing files to blossom servers
-
-       #{script} sync-nostr [profile]
-         fetch nostr events, push them to my relays
-         don't send events to profile-specific relays by default
-
-       NOSTR_SECRET_KEY='bunker://...' NOSTR_CLIENT_KEY='...' #{script} follow [npub|nprofile|hex]...
 
        #{script} health [#{NOSTR_HOST} ...]
          run health checks
@@ -296,8 +285,7 @@ def build(config)
   end
 
   generate_certbot_script(NOSTR_HOST)
-  # maybe_generate_muted_npubs(config)
-  # maybe_generate_relays # FIXME
+  # maybe_generate_muted_npubs(config) # TODO
 end
 
 def configure(config, hosts)
@@ -768,18 +756,6 @@ def maybe_generate_muted_npubs(config)
   end
 end
 
-# TODO: remove?
-def maybe_generate_relays
-  return if updated_today?(RELAYS)
-
-  puts("generating relays list")
-  online = JSON.parse(HTTP::Client.get("https://api.nostr.watch/v1/online").body).as_a.map { |i| i.as_s }
-  old = JSON.parse(File.read(RELAYS)).as_a.map { |i| i.as_s }
-  relays = (online + old).to_set - [RELAY_URI]
-  resolvable_relays = select_resolvable(relays.map { |i| URI.parse(i) })
-  File.write(RELAYS, resolvable_relays.map { |i| i.to_s }.sort.uniq.to_json)
-end
-
 def select_resolvable(uris : Iterable(URI)) : Array(URI)
   ch = Channel(URI?).new
 
@@ -981,33 +957,6 @@ def update_broken_post_urls
 
   File.write(BROKEN_POST_URLS, broken_urls.join('\n'))
   broken_urls
-end
-
-# TODO: remove?
-def generate_cloudflare_banlist(hosts : Array(String))
-  banlist_filename = BUILD_DIR.join(NOSTR_HOST).join("/var/tmp/local-banlist.txt")
-  local_banlist = File.read_lines(banlist_filename)
-    .map { |i| i.strip }
-    .select { |i| i.size > 0 }
-    .sort
-    .uniq
-  update_local_banlist(local_banlist.to_set, banlist_filename, hosts)
-
-  expr_begin = "ip.src in {"
-  expr_end = "}"
-  max_len = 4096 - expr_begin.size - expr_end.size
-
-  ips = local_banlist.join(' ')
-  while ips.size > 0
-    end_index = ips.rindex(' ', max_len)
-    if end_index.nil? || ips.size <= max_len
-      puts("#{expr_begin}#{ips.strip}#{expr_end}\n")
-      break
-    else
-      puts("#{expr_begin}#{ips[0..end_index].strip}#{expr_end}\n")
-      ips = ips[end_index..].strip
-    end
-  end
 end
 
 def update_local_banlist(banlist : Set(String), output : Path, hosts : Array(String))
@@ -1532,85 +1481,6 @@ def sync_blossom(config)
     }
     .flat_map { |ch| ch.receive }
   puts("failed to upload #{failed}")
-end
-
-def sync_nostr(config, *, profiles : Bool, output_relays : Array(String))
-  # TODO: do the same thing as cron bash job that uses rust nostr cli client? connect to relays over tor?
-
-  limit = 100
-  now = Time.utc
-  from = now - 3.years # TODO: last commit date? last blog date? previous blog date?
-  to = now + 15.minutes
-  profile_kinds = [0, 3, 10002]
-
-  nostr_config = config["theme_settings"]["nostr"]
-  npub = nostr_config["npub"].as_s
-  pk = decode_pk(npub)[0]
-
-  profile_relays = nostr_config["profile_relays"].as_a.map { |i| i.as_s }
-  relays = nostr_config["relays"].as_a.map { |i| i.as_s }
-  read_cache_relays = nostr_config["read_cache_relays"].as_a.map { |i| i.as_s }
-  input_relays : Array(String) = relays + read_cache_relays + profile_relays
-
-  step("sync-nostr")
-  trace("pk=#{pk} input_relays=#{input_relays} output_relays=#{output_relays}")
-
-  nak = "nak req --limit #{limit} --since #{from.to_unix} --until #{to.to_unix}"
-
-  mentions = parse_nostr_events(`#{nak} -p #{pk} #{input_relays.join(' ')}`)
-    .reject { |i|
-      unless i["tags"].as_a.any? { |t| t.size > 1 && t[0] == "p" && t[1] == pk }
-        false
-      else
-        k = i["kind"].as_i
-        [3, 1984, 4454].includes?(k) || (k >= 5000 && k <= 7000) || (k >= 10000 && k <= 10102) || (k >= 20000 && k < 30000) || (k >= 30000 && k <= 30267)
-      end
-    }
-  puts("fetched #{mentions.size} mentions")
-
-  parsed_authored_events = parse_nostr_events(`#{nak} --author #{pk} #{input_relays.join(' ')}`)
-  authored_events = parsed_authored_events
-    .reject { |i|
-      unless i["pubkey"].as_s == pk
-        false
-      else
-        k = i["kind"].as_i
-        [4454, 10044].includes?(k) || (k >= 20000 && k < 30000)
-      end
-    }
-  puts("fetched #{authored_events.size} authored events")
-
-  puts("writing events")
-  nak_raw(["event"] + output_relays, (mentions + authored_events).map { |i| i.to_json })
-
-  if profiles
-    # TODO: check spam
-    fetch_comments_command = ([nak, "-k", "1", "-p", pk] + input_relays).join(' ')
-    trace(fetch_comments_command)
-    comments_pks = parse_nostr_events(`#{fetch_comments_command}`)
-      .select { |i| i["kind"].as_i == 1 && i["pubkey"].as_s != pk }
-      .map { |i| i["pubkey"].as_s }.to_set
-    request_profiles_command = (
-      [nak, "--since", "0", "-k", "0"] + comments_pks.map { |i| "-a #{i}" } + input_relays
-    ).join(' ')
-    trace(request_profiles_command)
-    comments_profile_events = parse_nostr_events(`#{request_profiles_command}`)
-      .select { |i| i["kind"].as_i == 0 }
-      .group_by { |i| i["pubkey"].as_s }
-      .reject { |p, _| p == pk }
-      .map { |_, g| g.max_by { |i| i["created_at"].as_i } }
-    puts("profile events of commenters = #{comments_profile_events.size}")
-
-    request_author_profile_events_command = (
-      [nak, "--since", "0", "--author", pk] + profile_kinds.map { |k| "--kind #{k}" } + input_relays
-    ).join(' ')
-    trace(request_author_profile_events_command)
-    author_profile_events = parse_nostr_events(`#{request_author_profile_events_command}`)
-      .select { |i| profile_kinds.includes?(i["kind"].as_i) }
-    puts("author profile events = #{author_profile_events.size}")
-    nak_raw(["event"] + profile_relays, (comments_profile_events + author_profile_events).map { |i| i.to_json })
-  end
-  puts("finished writing events")
 end
 
 def follow(config, profiles : Set(String), profile_relays : Array(String))
