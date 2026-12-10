@@ -308,7 +308,7 @@ def start
   step("start")
   # start_openrc(MIRROR_HOST, services: ["i2pd", "local", "quicssh-rs-robust", "ssserver", "tor"]) # TODO: quicssh-rs
   start_openrc(SMOL_HOST, services: ["i2pd", "local", "quicssh-rs", "nginx", "ssserver", "tor"])
-  start_openrc(NOSTR_HOST, services: ["aquatic_ws", "broadcastr", "metasearch", "i2pd", "local", "nginx", "quicssh-rs", "ssserver", "tor", "wok"])
+  start_openrc(NOSTR_HOST, services: ["aquatic_ws", "metasearch", "i2pd", "local", "nginx", "quicssh-rs", "ssserver", "tor", "wok"])
 end
 
 def encode_media(input : String, config : YAML::Any, language : String)

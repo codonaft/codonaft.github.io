@@ -26,6 +26,12 @@ RESTRICTED_KINDS_FOR_ALLOWED_PKS_ONLY = set([1234, 30024, 30078, 30403, 31234])
 ALLOWED_KINDS_FOR_EVERYONE = set([5, 62])
 UPDATE_INTERVAL_MIN = 5
 
+DISALLOWED_URI_SCHEMES = re.compile(
+    r"^(?!(?:https?|mailto|lightning|bitcoin|nostr):)"
+    r"[A-Za-z][A-Za-z0-9+.-]*:",
+    re.IGNORECASE,
+)
+
 restricted_read_kinds = set()
 allowed_pks = set()
 muted_pks = set()
@@ -134,7 +140,9 @@ def main():
                 remove_outdated_measurements()
 
             logging.debug('check rules 6')
-            if (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags):
+            if DISALLOWED_URI_SCHEMES.search(content):
+                reject('disallowed URI scheme')
+            elif (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags):
                 reject('no abuse pls')
             elif k in ALLOWED_KINDS_FOR_EVERYONE:
                 accept()
@@ -206,7 +214,7 @@ def update(last_update, wok_path, config_path):
 
     blocked_hostnames = set(re.escape(i.strip()) for i in open(BLOCKED_HOSTNAMES).readlines() if i.strip())
     blocked_hostnames_or = '|'.join(blocked_hostnames)
-    blocked_hostnames_pattern = re.compile(rf'(?<!\S)\S*(?:{blocked_hostnames_or})\S*(?!\S)')
+    blocked_hostnames_pattern = re.compile(rf'(?<!\S)\S*(?:{blocked_hostnames_or})\S*(?!\S)', re.IGNORECASE)
 
     parse_pks(allowed_pks, ALLOWED_PKS)
     parse_pks(muted_pks, MUTED_PKS) # TODO: use banpubkey when NIP-86 will be ready
