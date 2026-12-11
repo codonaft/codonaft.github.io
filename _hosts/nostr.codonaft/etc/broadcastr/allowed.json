@@ -1,4 +1,13 @@
 [
   "ws://127.0.0.1:7777",
-  "wss://adre.su"
+  "wss://adre.su",
+  "wss://git.shakespeare.diy",
+  "wss://nostr-01.yakihonne.com",
+  "wss://nostr-02.yakihonne.com",
+  "wss://relay.ditto.pub",
+  "wss://relay.dreamith.to",
+  "wss://relay.momostr.pink",
+  "wss://relay.mostr.pub",
+  "wss://relay.nmail.li",
+  "wss://relay.primal.net"
 ]
