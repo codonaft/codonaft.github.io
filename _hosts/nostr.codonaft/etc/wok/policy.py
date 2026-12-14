@@ -142,7 +142,7 @@ def main():
             logging.debug('check rules 6')
             if DISALLOWED_URI_SCHEMES.search(content):
                 reject('disallowed URI scheme')
-            elif (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags):
+            elif (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags) or (['t', 'wordle'] in tags):
                 reject('no abuse pls')
             elif k in ALLOWED_KINDS_FOR_EVERYONE:
                 accept()
