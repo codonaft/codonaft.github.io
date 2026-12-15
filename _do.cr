@@ -33,7 +33,7 @@ TARGET_CPU = {
   SMOL_HOST   => "cascadelake",
 }
 
-ALPINE_VERSION           = "3.24.4"
+ALPINE_VERSION           = "3.25.0"
 AQUATIC_VERSION          = "0.9.0"
 BROWSER_DETECTOR_VERSION = "4.1.0"
 HLS_VERSION              = "1.5.15"
@@ -221,6 +221,13 @@ def build(config)
         File.copy(Path["assets"].join(f), favicon) unless File.exists?(favicon)
       }
   end
+
+  build_go_app(
+    NOSTR_HOST,
+    git: URI.parse("https://github.com/fiatjaf/nak"),
+    version: "v0.22.3",
+    alpine_distro_version: ALPINE_VERSION,
+  )
 
   # TODO: perhaps migrate to https://github.com/Novage/wt-tracker-rust
   build_rust_app(
@@ -1113,6 +1120,42 @@ def build_rust_app(
     failed_executables.each { |i| File.delete?(i) }
     raise "failed to properly build #{failed_executables}"
   end
+end
+
+def build_go_app(
+  host : String,
+  *,
+  alpine_distro_version : String | Nil = nil,
+  git : URI | Nil = nil,
+  version : String | Nil = nil,
+  executables : Array(String) = [] of String,
+)
+  if executables.empty?
+    executables = [git.path.not_nil!.split('/').last]
+  end
+
+  bin_dir = BUILD_DIR.join(host, "/usr/local/bin")
+  if executables.all? { |i| nonempty_exists?(bin_dir.join(i)) }
+    warn("skipping #{git}\n")
+    return
+  end
+  trace("building #{git}\n")
+  Dir.mkdir_p(bin_dir, 0o755)
+  distro_version = alpine_distro_version || alpine_version(host)
+
+  install_executables_commands = executables
+    .map { |i| "mv ~/go/bin/#{i} /build" }
+    .join("\n")
+
+  system(<<-STRING
+    podman run --rm -it -v "#{bin_dir}:/build" "alpine:#{distro_version}" /bin/sh -c "
+    set -xeuo pipefail
+
+    apk add --update --no-cache go
+    GOAMD64=v4 CGO_ENABLED=0 GOFLAGS='-tags=nodb -trimpath' go install #{git.host}#{git.path}@#{version}
+    #{install_executables_commands}"
+    STRING
+  )
 end
 
 def build_vidstack_player
