@@ -34,7 +34,7 @@ TARGET_CPU = {
 }
 
 ALPINE_VERSION           = "3.25.0"
-AQUATIC_VERSION          = "0.9.0"
+AQUATIC_VERSION          = "45a420ffc39fc15295b12d856f21102fc81ace0c"
 BROWSER_DETECTOR_VERSION = "4.1.0"
 HLS_VERSION              = "1.5.15"
 MEDIA_CAPTIONS_VERSION   = "1.0.4"
@@ -234,6 +234,7 @@ def build(config)
     NOSTR_HOST,
     crate: "aquatic_ws",
     version: AQUATIC_VERSION,
+    git: URI.parse("https://github.com/greatest-ape/aquatic"),
     dependencies: ["clang21-static", "cmake", "findutils", "g++", "linux-headers", "liburing", "make", "rust-bindgen"],
     cflags: "-D_GNU_SOURCE",
     rustflags: "\\$(rustc --print target-features | grep '    avx512' | grep -v 'avx512fp16' | awk '{print \\$1}' | sed 's/^/-C target-feature=-/' | xargs)",
