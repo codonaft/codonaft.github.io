@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 from collections import defaultdict, deque, OrderedDict
-from langdetect import detect_langs
+from langdetect import detect_langs, LangDetectException
 from pathlib import Path
 from time import monotonic
 import argparse
@@ -31,6 +31,8 @@ DISALLOWED_URI_SCHEMES = re.compile(
     r"[A-Za-z][A-Za-z0-9+.-]*:",
     re.IGNORECASE,
 )
+NO_URIS = re.compile(r'\b[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"\']+')
+NO_EMOJIS = re.compile(r'[\U0001F300-\U0001FAFF]')
 
 restricted_read_kinds = set()
 allowed_pks = set()
@@ -173,14 +175,24 @@ def main():
                     elif len(mentions) > MAX_MENTIONS:
                         reject('too many mentions')
                     elif sum('\U0001F300' <= c <= '\U0001FAFF' for c in content) > MAX_EMOJIS:
+                        # TODO: use ratio of emojis per content length as limit
                         reject('probably too emojinal')
                     else:
-                        detected = detect_langs(content[:1024])
-                        logging.info(f'detected {detected}')
-                        if any(i.prob > 0.8 for i in detected):
+                        # TODO: detect spam wave and temporary enhance checking with WoT and https://github.com/nogringo/nostr-allowlist
+                        # TODO: allow receiving events that shared somebody from 2-level WoT?
+                        text = NO_EMOJIS.sub('', NO_URIS.sub('', content[:1024])).strip()
+                        if len(text) == 0:
                             accept()
                         else:
-                            reject('probably not text')
+                            try:
+                                detected = detect_langs(text)
+                                logging.info(f'detected {detected}')
+                                if any(i.prob > 0.8 for i in detected):
+                                    accept()
+                                else:
+                                    reject('probably not text')
+                            except LangDetectException:
+                                reject('probably not text')
             else:
                 reject('not on allow-list')
         except Exception as e:
