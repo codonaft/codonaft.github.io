@@ -16,16 +16,17 @@ import tomllib
 
 # TODO: jq -ncM '{type: "new", event: input}' <regression_tests.txt | ./_hosts/nostr.codonaft/etc/wok/policy.py -c _hosts/nostr.codonaft/etc/wok/wok.toml
 
-
 MAX_MENTIONS = 20
 MAX_EMOJIS = 3
 NO_MENTION_KINDS = set([0, 3, 17, 20, 40, 41, 43, 44, 54, 443, 1984, 1985, 2003, 2004, 5128, 10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10011, 10012, 10013, 10015, 10020, 10030, 10050, 10051, 10054, 10063, 10064, 10096, 10154, 10312, 13194, 13534, 15128, 17375, 23194, 23195, 24242, 28935, 28936, 30000, 30002, 30003, 30004, 30005, 30006, 30007, 30008, 30009, 30015, 30017, 30018, 30019, 30020, 30023, 34550, 30000, 30003, 30030, 30040, 30041, 30063, 30267, 30311, 30312, 30313, 30402, 30617, 30618, 30818, 30819, 31922, 31923, 31924, 31925, 34235, 34236, 35128, 38383, 39089, 39092, 39701])
+RESTRICTED_KINDS_FOR_ALLOWED_PKS_ONLY = set([1234, 30024, 30078, 30403, 31234])
+ALLOWED_KINDS_FOR_EVERYONE = (5, 62)
+BANNED_KINDS = (31989, 31990)
+BANNED_TAG_PREFIXES = ('airdrop', 'nym-', 'wordle')
+
 MAX_REFERENCED_EVENTS = 127
 MAX_BYTES_PER_MIN = 1024 * 1024
 MAX_LANG_DETECT_INPUT_BYTES = 4 * 1024
-RESTRICTED_KINDS_FOR_ALLOWED_PKS_ONLY = set([1234, 30024, 30078, 30403, 31234])
-ALLOWED_KINDS_FOR_EVERYONE = set([5, 62])
-UPDATE_INTERVAL_MIN = 5
 
 DISALLOWED_URI_SCHEMES = re.compile(
     r"^(?!(?:https?|mailto|lightning|bitcoin|nostr):)"
@@ -34,6 +35,8 @@ DISALLOWED_URI_SCHEMES = re.compile(
 )
 URIS = re.compile(r'\b[A-Za-z][A-Za-z0-9+.-]*:[^\s<>"\']+')
 EMOJIS = re.compile(r'[\U0001F300-\U0001FAFF]')
+
+UPDATE_INTERVAL_MIN = 5
 
 restricted_read_kinds = set()
 allowed_pks = set()
@@ -145,7 +148,7 @@ def main():
             logging.debug('check rules 6')
             if DISALLOWED_URI_SCHEMES.search(content):
                 reject('disallowed URI scheme')
-            elif (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in [31989, 31990]) or (['k', 'nym-sync'] in tags) or (['t', 'nym-vouches'] in tags) or (['t', 'nym-presence'] in tags) or (['t', 'wordle'] in tags):
+            elif (transmitted_bytes_per_min > MAX_BYTES_PER_MIN) or (k in BANNED_KINDS) or any(len(t) > 1 and t[1].startswith(BANNED_TAG_PREFIXES) for t in tags):
                 reject('no abuse pls')
             elif k in ALLOWED_KINDS_FOR_EVERYONE:
                 accept()
