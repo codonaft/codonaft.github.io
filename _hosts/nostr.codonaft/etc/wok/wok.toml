@@ -93,7 +93,7 @@ deletion_batch_size = 1000
 enabled = true
 max_filters_per_req = 10
 min_filters_per_req = 1
-max_kinds_per_filter = 10
+max_kinds_per_filter = 13
 allowed_kinds = ""
 require_author_or_tag = false
 
