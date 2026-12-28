@@ -190,8 +190,9 @@ def main():
                         else:
                             try:
                                 detected = detect_langs(text_only)
+                                threshold = len(text_only) < 7 and 0.4 or 0.8
                                 logging.info(f'detected {detected}')
-                                if any(i.prob > 0.8 for i in detected):
+                                if any(i.prob > threshold for i in detected):
                                     accept()
                                 else:
                                     reject('probably not text')
