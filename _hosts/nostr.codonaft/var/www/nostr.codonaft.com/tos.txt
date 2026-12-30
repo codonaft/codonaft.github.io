@@ -7,7 +7,7 @@ Possible reasons for removal from the allow-list or full ban, depending on sever
 
 - spam and scam
 - mindless anti-ADHD flood (including distractive AI-generated content and stuff like wordle game results)
-- not properly labeled (reference to) NSFW content
+- not properly labeled (reference to) NSFW content (link to something that shows a content warning before revealing the content is acceptable, but not the direct link to the image/video or the link with the preview, which automatically shows up in nostr clients)
 - obviously highly disturbing content like real pre-consent-age pornography, guro, etc.
 - enormous toxic immature jerkery when handling interpersonal conflicts.
 
